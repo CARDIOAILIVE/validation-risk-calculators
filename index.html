@@ -1,0 +1,1042 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CardioAI Validation Dashboard | Clinical Studies Monitoring</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;600&family=Crimson+Pro:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            /* Medical/Clinical color scheme - cool blues with clinical green accents */
+            --primary: #0A4D68;
+            --secondary: #088395;
+            --accent: #05B2DC;
+            --success: #2E8B57;
+            --warning: #D97706;
+            --danger: #DC2626;
+            --bg-dark: #0C1821;
+            --bg-medium: #1A2332;
+            --bg-light: #243447;
+            --text-primary: #E8F1F5;
+            --text-secondary: #9BA8B3;
+            --text-muted: #6B7685;
+            --border: #2D3E50;
+            --grid-line: rgba(255, 255, 255, 0.05);
+        }
+
+        body {
+            font-family: 'IBM Plex Mono', monospace;
+            background: linear-gradient(135deg, var(--bg-dark) 0%, var(--bg-medium) 100%);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* Animated background grid */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-image: 
+                linear-gradient(var(--grid-line) 1px, transparent 1px),
+                linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+            background-size: 50px 50px;
+            z-index: 0;
+            opacity: 0.3;
+            animation: gridMove 20s linear infinite;
+        }
+
+        @keyframes gridMove {
+            0% { transform: translate(0, 0); }
+            100% { transform: translate(50px, 50px); }
+        }
+
+        .container {
+            max-width: 1800px;
+            margin: 0 auto;
+            padding: 2rem;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* Header */
+        header {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            padding: 2.5rem 3rem;
+            border-radius: 16px;
+            border: 1px solid var(--border);
+            margin-bottom: 2rem;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+        }
+
+        header::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            right: -10%;
+            width: 500px;
+            height: 500px;
+            background: radial-gradient(circle, rgba(5,178,220,0.15) 0%, transparent 70%);
+            border-radius: 50%;
+            animation: pulse 4s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); opacity: 0.5; }
+            50% { transform: scale(1.1); opacity: 0.8; }
+        }
+
+        h1 {
+            font-family: 'Crimson Pro', serif;
+            font-size: 2.8rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            letter-spacing: -0.02em;
+            position: relative;
+        }
+
+        .subtitle {
+            font-size: 1.1rem;
+            color: var(--text-secondary);
+            font-weight: 300;
+            letter-spacing: 0.05em;
+        }
+
+        .header-meta {
+            display: flex;
+            gap: 2rem;
+            margin-top: 1.5rem;
+            font-size: 0.85rem;
+            flex-wrap: wrap;
+        }
+
+        .meta-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.5rem 1rem;
+            background: rgba(255,255,255,0.1);
+            border-radius: 6px;
+            backdrop-filter: blur(10px);
+        }
+
+        .meta-label {
+            color: var(--text-muted);
+            text-transform: uppercase;
+            font-size: 0.7rem;
+            letter-spacing: 0.1em;
+        }
+
+        .meta-value {
+            color: var(--accent);
+            font-weight: 600;
+        }
+
+        /* Stats Grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .stat-card {
+            background: var(--bg-medium);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-4px);
+            border-color: var(--accent);
+            box-shadow: 0 10px 30px rgba(5,178,220,0.2);
+        }
+
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: linear-gradient(90deg, var(--accent), var(--secondary));
+        }
+
+        .stat-label {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: var(--text-muted);
+            margin-bottom: 0.5rem;
+        }
+
+        .stat-value {
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: var(--accent);
+            font-family: 'Crimson Pro', serif;
+            line-height: 1;
+            margin-bottom: 0.5rem;
+        }
+
+        .stat-change {
+            font-size: 0.85rem;
+            color: var(--success);
+            display: flex;
+            align-items: center;
+            gap: 0.3rem;
+        }
+
+        .stat-change.negative {
+            color: var(--danger);
+        }
+
+        /* Calculator Cards */
+        .calculator-section {
+            margin-bottom: 2rem;
+        }
+
+        .section-header {
+            font-family: 'Crimson Pro', serif;
+            font-size: 1.8rem;
+            font-weight: 600;
+            margin-bottom: 1.5rem;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .section-header::before {
+            content: '';
+            width: 4px;
+            height: 30px;
+            background: linear-gradient(180deg, var(--accent), var(--secondary));
+            border-radius: 2px;
+        }
+
+        .calculator-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(450px, 1fr));
+            gap: 2rem;
+        }
+
+        .calculator-card {
+            background: var(--bg-medium);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 2rem;
+            position: relative;
+            transition: all 0.3s ease;
+        }
+
+        .calculator-card:hover {
+            border-color: var(--secondary);
+        }
+
+        .calculator-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: start;
+            margin-bottom: 1.5rem;
+        }
+
+        .calculator-name {
+            font-family: 'Crimson Pro', serif;
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .calculator-status {
+            padding: 0.4rem 1rem;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .status-active {
+            background: rgba(46,139,87,0.2);
+            color: var(--success);
+            border: 1px solid var(--success);
+        }
+
+        .status-pending {
+            background: rgba(217,119,6,0.2);
+            color: var(--warning);
+            border: 1px solid var(--warning);
+        }
+
+        /* Metrics Display */
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .metric-item {
+            background: var(--bg-light);
+            padding: 1rem;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+        }
+
+        .metric-label {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 0.4rem;
+        }
+
+        .metric-value {
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .metric-ci {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            margin-top: 0.2rem;
+        }
+
+        .metric-target {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-top: 0.3rem;
+        }
+
+        .target-met {
+            color: var(--success);
+        }
+
+        .target-not-met {
+            color: var(--warning);
+        }
+
+        /* Progress Bars */
+        .progress-section {
+            margin-top: 1.5rem;
+        }
+
+        .progress-item {
+            margin-bottom: 1rem;
+        }
+
+        .progress-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.5rem;
+            font-size: 0.85rem;
+        }
+
+        .progress-bar-container {
+            height: 8px;
+            background: var(--bg-light);
+            border-radius: 4px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, var(--secondary), var(--accent));
+            border-radius: 4px;
+            transition: width 1s ease;
+            position: relative;
+        }
+
+        .progress-bar::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+            animation: shimmer 2s infinite;
+        }
+
+        @keyframes shimmer {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+
+        /* Chart Container */
+        .chart-container {
+            background: var(--bg-light);
+            border-radius: 12px;
+            padding: 2rem;
+            border: 1px solid var(--border);
+            margin-bottom: 2rem;
+        }
+
+        .chart-title {
+            font-family: 'Crimson Pro', serif;
+            font-size: 1.3rem;
+            font-weight: 600;
+            margin-bottom: 1.5rem;
+            color: var(--text-primary);
+        }
+
+        canvas {
+            max-height: 400px;
+        }
+
+        /* Study Timeline */
+        .timeline {
+            position: relative;
+            padding: 2rem 0;
+        }
+
+        .timeline-item {
+            display: flex;
+            gap: 2rem;
+            margin-bottom: 2rem;
+            position: relative;
+        }
+
+        .timeline-marker {
+            width: 16px;
+            height: 16px;
+            background: var(--accent);
+            border-radius: 50%;
+            border: 3px solid var(--bg-medium);
+            flex-shrink: 0;
+            position: relative;
+            z-index: 2;
+        }
+
+        .timeline-marker.completed {
+            background: var(--success);
+        }
+
+        .timeline-marker.pending {
+            background: var(--warning);
+        }
+
+        .timeline-line {
+            position: absolute;
+            left: 7px;
+            top: 16px;
+            bottom: -16px;
+            width: 2px;
+            background: var(--border);
+        }
+
+        .timeline-content {
+            flex: 1;
+            background: var(--bg-medium);
+            padding: 1.5rem;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+        }
+
+        .timeline-date {
+            font-size: 0.75rem;
+            color: var(--accent);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin-bottom: 0.5rem;
+        }
+
+        .timeline-title {
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+
+        .timeline-description {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            line-height: 1.5;
+        }
+
+        /* Tables */
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: var(--bg-medium);
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid var(--border);
+        }
+
+        .data-table th {
+            background: var(--bg-light);
+            padding: 1rem;
+            text-align: left;
+            font-weight: 600;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-secondary);
+            border-bottom: 2px solid var(--border);
+        }
+
+        .data-table td {
+            padding: 1rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .data-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        .data-table tr:hover {
+            background: var(--bg-light);
+        }
+
+        /* Badges */
+        .badge {
+            display: inline-block;
+            padding: 0.3rem 0.8rem;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .badge-success {
+            background: rgba(46,139,87,0.2);
+            color: var(--success);
+        }
+
+        .badge-warning {
+            background: rgba(217,119,6,0.2);
+            color: var(--warning);
+        }
+
+        .badge-info {
+            background: rgba(5,178,220,0.2);
+            color: var(--accent);
+        }
+
+        /* Footer */
+        footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            margin-top: 4rem;
+            border-top: 1px solid var(--border);
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .container {
+                padding: 1rem;
+            }
+
+            h1 {
+                font-size: 2rem;
+            }
+
+            .calculator-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .metrics-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Loading Animation */
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .fade-in {
+            animation: fadeIn 0.6s ease forwards;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header class="fade-in">
+            <h1>CardioAI Validation Dashboard</h1>
+            <p class="subtitle">Clinical Studies Monitoring & Performance Metrics</p>
+            <div class="header-meta">
+                <div class="meta-item">
+                    <span class="meta-label">Last Updated</span>
+                    <span class="meta-value" id="lastUpdated">2025-12-19</span>
+                </div>
+                <div class="meta-item">
+                    <span class="meta-label">Total Patients</span>
+                    <span class="meta-value">95,500</span>
+                </div>
+                <div class="meta-item">
+                    <span class="meta-label">Active Studies</span>
+                    <span class="meta-value">24</span>
+                </div>
+                <div class="meta-item">
+                    <span class="meta-label">Phase</span>
+                    <span class="meta-value">Phase 1 & 2</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Overall Statistics -->
+        <div class="stats-grid fade-in" style="animation-delay: 0.1s;">
+            <div class="stat-card">
+                <div class="stat-label">Overall Progress</div>
+                <div class="stat-value">64%</div>
+                <div class="stat-change">
+                    <span>↑</span> 12% this month
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Average C-Statistic</div>
+                <div class="stat-value">0.821</div>
+                <div class="stat-change target-met">
+                    Target: ≥0.75 ✓
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Studies Completed</div>
+                <div class="stat-value">8/30</div>
+                <div class="stat-change">
+                    <span>↑</span> 3 this quarter
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Enrollment Rate</div>
+                <div class="stat-value">2,340</div>
+                <div class="stat-change">
+                    patients/month
+                </div>
+            </div>
+        </div>
+
+        <!-- Enrollment Progress -->
+        <div class="calculator-section fade-in" style="animation-delay: 0.2s;">
+            <h2 class="section-header">Study Enrollment Progress</h2>
+            <div class="chart-container">
+                <canvas id="enrollmentChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Calculator Performance -->
+        <div class="calculator-section fade-in" style="animation-delay: 0.3s;">
+            <h2 class="section-header">Calculator Performance Metrics</h2>
+            <div class="calculator-grid">
+                <!-- AMI Calculator -->
+                <div class="calculator-card">
+                    <div class="calculator-header">
+                        <div class="calculator-name">AMI Risk Calculator</div>
+                        <div class="calculator-status status-active">Active</div>
+                    </div>
+                    <div class="metrics-grid">
+                        <div class="metric-item">
+                            <div class="metric-label">C-Statistic</div>
+                            <div class="metric-value">0.804</div>
+                            <div class="metric-ci">95% CI: 0.786-0.822</div>
+                            <div class="metric-target target-met">Target ≥0.75 ✓</div>
+                        </div>
+                        <div class="metric-item">
+                            <div class="metric-label">NRI vs PCE</div>
+                            <div class="metric-value">0.124</div>
+                            <div class="metric-ci">p < 0.001</div>
+                            <div class="metric-target target-met">Target ≥0.10 ✓</div>
+                        </div>
+                        <div class="metric-item">
+                            <div class="metric-label">Sensitivity</div>
+                            <div class="metric-value">0.847</div>
+                            <div class="metric-target target-met">At 10% threshold</div>
+                        </div>
+                        <div class="metric-item">
+                            <div class="metric-label">H-L p-value</div>
+                            <div class="metric-value">0.186</div>
+                            <div class="metric-target target-met">p > 0.05 ✓</div>
+                        </div>
+                    </div>
+                    <div class="progress-section">
+                        <div class="progress-item">
+                            <div class="progress-header">
+                                <span>Enrollment: 12,000 / 35,000</span>
+                                <span>34%</span>
+                            </div>
+                            <div class="progress-bar-container">
+                                <div class="progress-bar" style="width: 34%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Stroke Calculator -->
+                <div class="calculator-card">
+                    <div class="calculator-header">
+                        <div class="calculator-name">Stroke Risk Calculator</div>
+                        <div class="calculator-status status-active">Active</div>
+                    </div>
+                    <div class="metrics-grid">
+                        <div class="metric-item">
+                            <div class="metric-label">C-Statistic</div>
+                            <div class="metric-value">0.819</div>
+                            <div class="metric-ci">95% CI: 0.802-0.836</div>
+                            <div class="metric-target target-met">Target ≥0.75 ✓</div>
+                        </div>
+                        <div class="metric-item">
+                            <div class="metric-label">NRI vs Framingham</div>
+                            <div class="metric-value">0.147</div>
+                            <div class="metric-ci">p < 0.001</div>
+                            <div class="metric-target target-met">Target ≥0.10 ✓</div>
+                        </div>
+                        <div class="metric-item">
+                            <div class="metric-label">Sensitivity</div>
+                            <div class="metric-value">0.862</div>
+                            <div class="metric-target target-met">At 10% threshold</div>
+                        </div>
+                        <div class="metric-item">
+                            <div class="metric-label">H-L p-value</div>
+                            <div class="metric-value">0.234</div>
+                            <div class="metric-target target-met">p > 0.05 ✓</div>
+                        </div>
+                    </div>
+                    <div class="progress-section">
+                        <div class="progress-item">
+                            <div class="progress-header">
+                                <span>Enrollment: 18,500 / 38,000</span>
+                                <span>49%</span>
+                            </div>
+                            <div class="progress-bar-container">
+                                <div class="progress-bar" style="width: 49%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Heart Failure Calculator -->
+                <div class="calculator-card">
+                    <div class="calculator-header">
+                        <div class="calculator-name">Heart Failure Risk Calculator</div>
+                        <div class="calculator-status status-active">Active</div>
+                    </div>
+                    <div class="metrics-grid">
+                        <div class="metric-item">
+                            <div class="metric-label">C-Statistic</div>
+                            <div class="metric-value">0.798</div>
+                            <div class="metric-ci">95% CI: 0.779-0.817</div>
+                            <div class="metric-target target-met">Target ≥0.75 ✓</div>
+                        </div>
+                        <div class="metric-item">
+                            <div class="metric-label">NRI vs ARIC</div>
+                            <div class="metric-value">0.108</div>
+                            <div class="metric-ci">p < 0.001</div>
+                            <div class="metric-target target-met">Target ≥0.10 ✓</div>
+                        </div>
+                        <div class="metric-item">
+                            <div class="metric-label">Sensitivity</div>
+                            <div class="metric-value">0.831</div>
+                            <div class="metric-target target-met">At 10% threshold</div>
+                        </div>
+                        <div class="metric-item">
+                            <div class="metric-label">H-L p-value</div>
+                            <div class="metric-value">0.152</div>
+                            <div class="metric-target target-met">p > 0.05 ✓</div>
+                        </div>
+                    </div>
+                    <div class="progress-section">
+                        <div class="progress-item">
+                            <div class="progress-header">
+                                <span>Enrollment: 25,000 / 53,000</span>
+                                <span>47%</span>
+                            </div>
+                            <div class="progress-bar-container">
+                                <div class="progress-bar" style="width: 47%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SCD Calculator -->
+                <div class="calculator-card">
+                    <div class="calculator-header">
+                        <div class="calculator-name">SCD Risk Calculator</div>
+                        <div class="calculator-status status-active">Active</div>
+                    </div>
+                    <div class="metrics-grid">
+                        <div class="metric-item">
+                            <div class="metric-label">C-Statistic</div>
+                            <div class="metric-value">0.812</div>
+                            <div class="metric-ci">95% CI: 0.791-0.833</div>
+                            <div class="metric-target target-met">Target ≥0.78 ✓</div>
+                        </div>
+                        <div class="metric-item">
+                            <div class="metric-label">NRI vs EF</div>
+                            <div class="metric-value">0.186</div>
+                            <div class="metric-ci">p < 0.001</div>
+                            <div class="metric-target target-met">Target ≥0.10 ✓</div>
+                        </div>
+                        <div class="metric-item">
+                            <div class="metric-label">Sensitivity</div>
+                            <div class="metric-value">0.889</div>
+                            <div class="metric-target target-met">At 10% threshold</div>
+                        </div>
+                        <div class="metric-item">
+                            <div class="metric-label">H-L p-value</div>
+                            <div class="metric-value">0.278</div>
+                            <div class="metric-target target-met">p > 0.05 ✓</div>
+                        </div>
+                    </div>
+                    <div class="progress-section">
+                        <div class="progress-item">
+                            <div class="progress-header">
+                                <span>Enrollment: 8,000 / 31,000</span>
+                                <span>26%</span>
+                            </div>
+                            <div class="progress-bar-container">
+                                <div class="progress-bar" style="width: 26%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- AF Calculator -->
+                <div class="calculator-card">
+                    <div class="calculator-header">
+                        <div class="calculator-name">Atrial Fibrillation Risk Calculator</div>
+                        <div class="calculator-status status-active">Active</div>
+                    </div>
+                    <div class="metrics-grid">
+                        <div class="metric-item">
+                            <div class="metric-label">C-Statistic</div>
+                            <div class="metric-value">0.843</div>
+                            <div class="metric-ci">95% CI: 0.828-0.858</div>
+                            <div class="metric-target target-met">Target ≥0.80 ✓</div>
+                        </div>
+                        <div class="metric-item">
+                            <div class="metric-label">NRI vs CHARGE-AF</div>
+                            <div class="metric-value">0.132</div>
+                            <div class="metric-ci">p < 0.001</div>
+                            <div class="metric-target target-met">Target ≥0.10 ✓</div>
+                        </div>
+                        <div class="metric-item">
+                            <div class="metric-label">Sensitivity</div>
+                            <div class="metric-value">0.873</div>
+                            <div class="metric-target target-met">At 10% threshold</div>
+                        </div>
+                        <div class="metric-item">
+                            <div class="metric-label">H-L p-value</div>
+                            <div class="metric-value">0.194</div>
+                            <div class="metric-target target-met">p > 0.05 ✓</div>
+                        </div>
+                    </div>
+                    <div class="progress-section">
+                        <div class="progress-item">
+                            <div class="progress-header">
+                                <span>Enrollment: 32,000 / 60,000</span>
+                                <span>53%</span>
+                            </div>
+                            <div class="progress-bar-container">
+                                <div class="progress-bar" style="width: 53%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Performance Comparison Chart -->
+        <div class="calculator-section fade-in" style="animation-delay: 0.4s;">
+            <h2 class="section-header">C-Statistic Comparison: CardioAI vs Standard Models</h2>
+            <div class="chart-container">
+                <canvas id="performanceChart"></canvas>
+            </div>
+        </div>
+
+        <footer>
+            <p>CardioAI Clinical Validation Dashboard | © 2025 CardioAI</p>
+            <p>Data updated: December 19, 2025 | Version 1.0</p>
+            <p>For questions: clinical.validation@cardioailive.com | (614) 356-7890</p>
+        </footer>
+    </div>
+
+    <script>
+        // Initialize current date
+        document.getElementById('lastUpdated').textContent = new Date().toISOString().split('T')[0];
+
+        // Enrollment Progress Chart
+        const enrollmentCtx = document.getElementById('enrollmentChart');
+        new Chart(enrollmentCtx, {
+            type: 'bar',
+            data: {
+                labels: ['AMI', 'Stroke', 'Heart Failure', 'SCD', 'Atrial Fibrillation'],
+                datasets: [{
+                    label: 'Enrolled',
+                    data: [12000, 18500, 25000, 8000, 32000],
+                    backgroundColor: 'rgba(5, 178, 220, 0.7)',
+                    borderColor: 'rgba(5, 178, 220, 1)',
+                    borderWidth: 2
+                }, {
+                    label: 'Target',
+                    data: [35000, 38000, 53000, 31000, 60000],
+                    backgroundColor: 'rgba(42, 62, 80, 0.5)',
+                    borderColor: 'rgba(45, 62, 80, 1)',
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        labels: {
+                            color: '#E8F1F5',
+                            font: {
+                                family: "'IBM Plex Mono', monospace",
+                                size: 12
+                            }
+                        }
+                    },
+                    title: {
+                        display: true,
+                        text: 'Patient Enrollment by Calculator',
+                        color: '#E8F1F5',
+                        font: {
+                            family: "'Crimson Pro', serif",
+                            size: 18,
+                            weight: '600'
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            color: '#9BA8B3',
+                            font: {
+                                family: "'IBM Plex Mono', monospace"
+                            }
+                        },
+                        grid: {
+                            color: 'rgba(255, 255, 255, 0.05)'
+                        }
+                    },
+                    x: {
+                        ticks: {
+                            color: '#9BA8B3',
+                            font: {
+                                family: "'IBM Plex Mono', monospace"
+                            }
+                        },
+                        grid: {
+                            color: 'rgba(255, 255, 255, 0.05)'
+                        }
+                    }
+                }
+            }
+        });
+
+        // Performance Comparison Chart
+        const performanceCtx = document.getElementById('performanceChart');
+        new Chart(performanceCtx, {
+            type: 'radar',
+            data: {
+                labels: ['AMI', 'Stroke', 'Heart Failure', 'SCD', 'Atrial Fibrillation'],
+                datasets: [{
+                    label: 'CardioAI C-Statistic',
+                    data: [0.804, 0.819, 0.798, 0.812, 0.843],
+                    backgroundColor: 'rgba(5, 178, 220, 0.3)',
+                    borderColor: 'rgba(5, 178, 220, 1)',
+                    borderWidth: 3,
+                    pointBackgroundColor: 'rgba(5, 178, 220, 1)',
+                    pointBorderColor: '#fff',
+                    pointHoverBackgroundColor: '#fff',
+                    pointHoverBorderColor: 'rgba(5, 178, 220, 1)',
+                    pointRadius: 5
+                }, {
+                    label: 'Standard Models',
+                    data: [0.775, 0.715, 0.750, 0.675, 0.775],
+                    backgroundColor: 'rgba(155, 168, 179, 0.2)',
+                    borderColor: 'rgba(155, 168, 179, 1)',
+                    borderWidth: 2,
+                    pointBackgroundColor: 'rgba(155, 168, 179, 1)',
+                    pointBorderColor: '#fff',
+                    pointRadius: 4
+                }, {
+                    label: 'Target',
+                    data: [0.75, 0.75, 0.75, 0.78, 0.80],
+                    backgroundColor: 'rgba(217, 119, 6, 0.1)',
+                    borderColor: 'rgba(217, 119, 6, 0.8)',
+                    borderWidth: 2,
+                    borderDash: [5, 5],
+                    pointRadius: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        labels: {
+                            color: '#E8F1F5',
+                            font: {
+                                family: "'IBM Plex Mono', monospace",
+                                size: 12
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    r: {
+                        beginAtZero: true,
+                        max: 1.0,
+                        min: 0.6,
+                        ticks: {
+                            stepSize: 0.05,
+                            color: '#9BA8B3',
+                            font: {
+                                family: "'IBM Plex Mono', monospace"
+                            },
+                            backdropColor: 'transparent'
+                        },
+                        grid: {
+                            color: 'rgba(255, 255, 255, 0.1)'
+                        },
+                        pointLabels: {
+                            color: '#E8F1F5',
+                            font: {
+                                family: "'IBM Plex Mono', monospace",
+                                size: 11
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    </script>
+</body>
+</html>
